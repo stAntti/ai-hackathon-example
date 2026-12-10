@@ -32,6 +32,7 @@ ap.add_argument("--epochs", type=float, default=3)
 ap.add_argument("--lr", type=float, default=2e-4)
 ap.add_argument("--rank", type=int, default=32)
 ap.add_argument("--batch", type=int, default=8)
+ap.add_argument("--micro", type=int, default=4, help="сколько примеров одновременно в памяти GPU")
 ap.add_argument("--hours", type=float, default=2.0, help="предел времени обучения")
 ap.add_argument("--smoke", action="store_true", help="два шага: проверить, что всё запускается")
 a = ap.parse_args()
@@ -55,7 +56,7 @@ for x in rows:
     prompt = tok.apply_chat_template(build_messages(x), tokenize=False, add_generation_prompt=True, enable_thinking=False)
     p = tok(prompt, add_special_tokens=False)["input_ids"]
     r = tok(reference_json(x) + "<|im_end|>", add_special_tokens=False)["input_ids"]
-    if len(p) + len(r) <= 900:
+    if len(p) + len(r) <= 640:
         data.append((p, r))
 print(f"примеров {len(data)}, отброшено {skipped}, средняя длина {sum(len(p) + len(r) for p, r in data) / len(data):.0f}", flush=True)
 
@@ -84,6 +85,26 @@ def batches():
     return out
 
 
+def loss_sum(b):
+    """Ошибка только по токенам ответа: логиты на весь словарь (248 тыс.) для промпта не влезают в T4."""
+    n = max(len(data[j][0]) + len(data[j][1]) for j in b)
+    ids = torch.full((len(b), n), pad)
+    lab = torch.full((len(b), n), -100)
+    att = torch.zeros((len(b), n), dtype=torch.long)
+    for k, j in enumerate(b):
+        p, r = data[j]
+        ids[k, :len(p) + len(r)] = torch.tensor(p + r)
+        lab[k, len(p):len(p) + len(r)] = torch.tensor(r)
+        att[k, :len(p) + len(r)] = 1
+    core = model.base_model.model
+    with torch.autocast("cuda", dtype=torch.float16):
+        hidden = core.model(input_ids=ids.cuda(), attention_mask=att.cuda()).last_hidden_state[:, :-1]
+        target = lab[:, 1:].cuda()
+        keep = target != -100
+        logits = core.lm_head(hidden[keep])
+    return torch.nn.functional.cross_entropy(logits.float(), target[keep], reduction="sum")
+
+
 steps = 2 if a.smoke else math.ceil(len(data) / a.batch * a.epochs)
 warm, step, t0 = max(1, steps // 20), 0, time.time()
 model.train()
@@ -92,15 +113,6 @@ while step < steps:
     for b in batches():
         if step >= steps:
             break
-        n = max(len(data[j][0]) + len(data[j][1]) for j in b)
-        ids = torch.full((len(b), n), pad)
-        lab = torch.full((len(b), n), -100)
-        att = torch.zeros((len(b), n), dtype=torch.long)
-        for k, j in enumerate(b):
-            p, r = data[j]
-            ids[k, :len(p) + len(r)] = torch.tensor(p + r)
-            lab[k, len(p):len(p) + len(r)] = torch.tensor(r)
-            att[k, :len(p) + len(r)] = 1
         lr = a.lr * (min(1, (step + 1) / warm) if step < warm else 0.5 * (1 + math.cos(math.pi * (step - warm) / max(1, steps - warm))))
         # не успеваем по времени — плавно завершаем
         if time.time() - t0 > a.hours * 3600:
@@ -109,16 +121,19 @@ while step < steps:
             break
         for g in opt.param_groups:
             g["lr"] = lr
-        with torch.autocast("cuda", dtype=torch.float16):
-            loss = model(input_ids=ids.cuda(), attention_mask=att.cuda(), labels=lab.cuda()).loss
-        scaler.scale(loss).backward()
+        total = sum(len(data[j][1]) for j in b)
+        loss = 0.0
+        for i in range(0, len(b), a.micro):
+            part = loss_sum(b[i:i + a.micro]) / total
+            scaler.scale(part).backward()
+            loss += part.item()
         scaler.unscale_(opt)
         torch.nn.utils.clip_grad_norm_(params, 1.0)
         scaler.step(opt)
         scaler.update()
         opt.zero_grad(set_to_none=True)
         step += 1
-        log.append(loss.item())
+        log.append(loss)
         if step % 20 == 0 or step <= 2:
             el = time.time() - t0
             print(f"шаг {step}/{steps} loss {sum(log[-20:]) / len(log[-20:]):.4f} "

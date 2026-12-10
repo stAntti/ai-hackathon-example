@@ -58,6 +58,12 @@ def wrong_language(text: str, lang: str) -> bool:
     return bool(FOREIGN.search(text)) or (has_kk != (lang == "kk"))
 
 
+def mixed_language(parts: list[str], lang: str) -> bool:
+    """Каждая часть ответа на своём языке: длинная фраза без казахских букв в kk-ответе — это русский."""
+    return lang == "kk" and any(len(re.findall(r"[а-яё]", p.lower())) > 25 and not any(c in KK for c in p.lower())
+                                for p in parts)
+
+
 def dirty(text: str) -> bool:
     return bool(META.search(text) or FOREIGN.search(text))
 

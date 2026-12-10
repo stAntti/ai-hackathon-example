@@ -46,7 +46,7 @@ def test_bad_model_never_reaches_student(tutor_with, name):
     assert not leaks_answer(ans.text(), "90", RU["task"])
 
 
-@pytest.mark.parametrize("bad", ["мусор", {**GOOD_KK, "diagnosis": "Дұрыс жауабы 84 болады."}, GOOD])
+@pytest.mark.parametrize("bad", ["мусор", {**GOOD_KK, "diagnosis": "Ученик не применил правило сочетаний для выбора группы."}, {**GOOD_KK, "diagnosis": "Дұрыс жауабы 84 болады."}, GOOD])
 def test_bad_model_kazakh(tutor_with, bad):
     assert problems(tutor_with(bad).answer(KK)[0], KK) == []
 

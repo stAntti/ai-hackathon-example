@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.checker import analyse, detect_language
-from app.guard import dirty, leaks, scrub, wrong_language
+from app.guard import dirty, leaks, mixed_language, scrub, wrong_language
 from app.retrieve import Index
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -165,7 +165,8 @@ def problems(ans: TutorAnswer | None, row: dict) -> list[str]:
         out.append("steps")
     if len(ans.check_question) < 8:
         out.append("check")
-    if wrong_language(text, row["language"]) or dirty(text):
+    if wrong_language(text, row["language"]) or dirty(text) \
+            or mixed_language([ans.diagnosis, *ans.hint_steps, ans.check_question], row["language"]):
         out.append("language")
     if leaks(text, row["correct_answer"], row["task"]):
         out.append("leak")
