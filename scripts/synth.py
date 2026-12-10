@@ -680,6 +680,9 @@ def special(base: list[dict], rng: random.Random, n: int) -> list[dict]:
     return out
 
 
+from scripts import synth_more as _more  # noqa: E402, F401 — вторая порция тем
+
+
 def build(per_topic: int = 26, n_special: int = 260, seed: int = 14) -> list[dict]:
     rng, rows = random.Random(seed), []
     for subject, name, level, gen in TOPICS:
@@ -715,6 +718,7 @@ def build(per_topic: int = 26, n_special: int = 260, seed: int = 14) -> list[dic
 
 
 if __name__ == "__main__":
+    from scripts.synth import TOPICS, build  # один и тот же список тем при запуске через -m
     data = build()
     with (ROOT / "data/synth.csv").open("w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, FIELDS, extrasaction="ignore", lineterminator="\n")
