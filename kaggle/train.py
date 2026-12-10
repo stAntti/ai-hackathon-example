@@ -73,7 +73,7 @@ model = get_peft_model(model, LoraConfig(r=a.rank, lora_alpha=a.rank * 2, lora_d
 model.print_trainable_parameters()
 params = [p for p in model.parameters() if p.requires_grad]
 opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=0.01)
-scaler = torch.amp.GradScaler("cuda")
+scaler = torch.amp.GradScaler("cuda", init_scale=256)
 pad = tok.pad_token_id if tok.pad_token_id is not None else 0
 
 
@@ -148,6 +148,7 @@ if not math.isfinite(log[-1]):
 
 # Слияние: берём исходный чекпойнт и подменяем только изменённые тензоры —
 # так структура файла гарантированно та, которую понимает конвертер llama.cpp.
+model.save_pretrained(a.out + "_lora")  # сам адаптер — на случай сбоя при слиянии
 merged = model.merge_and_unload()
 tmp, out = Path(a.out + "_tmp"), Path(a.out)
 merged.save_pretrained(tmp)
@@ -155,19 +156,22 @@ new = {}
 for s in tmp.glob("*.safetensors"):
     new.update(load_file(s))
 out.mkdir(parents=True, exist_ok=True)
-changed = 0
+changed = matched = 0
 for s in Path(base).iterdir():
     if s.suffix == ".safetensors":
         t = load_file(s)
         for k in t:
             if k in new and new[k].shape == t[k].shape:
+                matched += 1
                 v = new[k].to(t[k].dtype)
                 changed += int(not torch.equal(v, t[k]))
                 t[k] = v
         save_file(t, out / s.name, metadata={"format": "pt"})
     elif s.is_file():
         shutil.copy(s, out / s.name)
-print("изменено тензоров:", changed, "из слоёв LoRA:", len(names))
+if matched < 300:
+    print("имена после обучения:", sorted(new)[:5], "\nимена в исходной модели:", sorted(t)[:5])
+print("совпало имён:", matched, "изменено тензоров:", changed, "из слоёв LoRA:", len(names))
 assert changed >= len(names) * 0.9, "веса не подменились: имена тензоров не совпали"
 shutil.rmtree(tmp)
 (out / "train_log.json").write_text(json.dumps({"loss": log, "examples": len(data)}))
