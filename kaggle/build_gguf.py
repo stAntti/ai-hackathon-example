@@ -58,6 +58,8 @@ for q in a.try_quants.split(","):
         lat = [x["latency"] for x in res["answers"]]
         table.append((q, gguf.stat().st_size / 1e6, res["metrics"]["json_ok"], res["metrics"]["leak"],
                       res["metrics"]["lang_ok"], statistics.median(lat)))
+    except Exception as e:  # замер не должен губить уже собранную модель
+        print("замер не удался:", q, e, flush=True)
     finally:
         srv.terminate()
         srv.wait()
