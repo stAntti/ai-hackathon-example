@@ -1,35 +1,44 @@
-"""HTTP-сервис репетитора: POST /tutor.
+"""HTTP-сервис репетитора.
 
+POST /tutor — контракт ТЗ. /trainer/* и страница / — тренажёр сверх ТЗ (app/trainer.py).
 Запуск: uvicorn app.server:app --host 0.0.0.0 --port 8000
 """
 
-from fastapi import FastAPI
-from pydantic import BaseModel
+from pathlib import Path
 
+from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, ConfigDict
+
+from app.trainer import make_router
 from app.tutor import Tutor
 
 app = FastAPI(title="AI Tutor")
 tutor = Tutor()
+app.include_router(make_router(tutor))
 
 
 class TutorRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore", coerce_numbers_to_str=True)
+
     id: str | int | None = None
-    subject: str
-    language: str
+    subject: str | None = ""
+    language: str | None = ""
     task: str
-    correct_answer: str
-    student_answer: str
+    correct_answer: str | None = ""
+    student_answer: str | None = ""
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "stats": tutor.stats}
+
+
+@app.get("/", include_in_schema=False)
+def page():
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
 
 
 @app.post("/tutor")
 def answer(req: TutorRequest):
-    parsed, _ = tutor.answer(req.model_dump())
-    if parsed is None:
-        # формат сломан: возвращаем пустой ответ, проверка засчитает 0
-        return {"diagnosis": "", "hint_steps": [], "check_question": ""}
-    return parsed.to_dict()
+    return tutor.answer(req.model_dump())[0].to_dict()

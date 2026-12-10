@@ -1,0 +1,52 @@
+name: Check solution
+
+# Тесты и прогон образа в тех же лимитах, что у жюри: 4 CPU, 8 ГБ, без сети, только чтение.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements.txt pytest httpx && python -m pytest -q
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Model from release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --pattern model.gguf --dir models || echo "Релиза пока нет — базовая модель"
+      - run: docker build -t tutor .
+      - name: Run like the jury
+        run: |
+          docker network create --internal evalnet
+          docker run -d --name tutor --network evalnet --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swap=8g \
+            --read-only --tmpfs /tmp:size=512m tutor
+          run() { docker run --rm --network evalnet -v "$PWD:/w" -w /w --entrypoint python3 tutor "$@"; }
+          for i in $(seq 1 60); do
+            run -c "import requests; requests.get('http://tutor:8000/health', timeout=2)" 2>/dev/null && { echo "загрузка: попытка $i"; break; }
+            sleep 1
+          done
+          run -m bench.run_bench --url http://tutor:8000 --examples 8 --limit ${{ github.event_name == 'push' && 20 || 100 }}
+          run -c "import requests; print(requests.get('http://tutor:8000/health').json())"
+          docker stats --no-stream tutor
+      - if: always()
+        run: docker logs tutor | tail -30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench
+          path: BENCH_REPORT.md
+          if-no-files-found: ignore

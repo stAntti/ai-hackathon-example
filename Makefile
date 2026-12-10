@@ -1,10 +1,16 @@
 IMAGE ?= ai-tutor:dev
 PY ?= python3
 
-.PHONY: install bench serve docker-build docker-run docker-bench check
+.PHONY: test synth install bench serve docker-build docker-run docker-bench check
 
 install:            ## зависимости сервиса
 	$(PY) -m pip install -r requirements.txt
+
+test:               ## тесты на двух языках
+	$(PY) -m pip install -q pytest httpx && $(PY) -m pytest -q
+
+synth:              ## пересобрать data/synth.csv
+	$(PY) -m scripts.synth
 
 bench:              ## метрики и отчёт BENCH_REPORT.md на data/check.csv (бэкенд из TUTOR_BACKEND, по умолчанию rule)
 	$(PY) -m bench.run_bench --csv data/check.csv --examples 3

@@ -1,0 +1,7 @@
+.git
+.local
+reports
+kaggle
+tests
+docs
+**/__pycache__

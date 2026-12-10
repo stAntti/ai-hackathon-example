@@ -1,0 +1,44 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Репетитор без готовых ответов</title>
+<style>
+:root{--bg:#f3f5ef;--card:#fff;--ink:#18231c;--mut:#5f6d64;--line:#d8dfd6;--acc:#0f6b4b;--soft:#e2f0e8;--warn:#a2510f;--wsoft:#fcefdf}
+@media(prefers-color-scheme:dark){:root{--bg:#121814;--card:#1b231e;--ink:#e9efe9;--mut:#9aa89f;--line:#303b34;--acc:#5fcf9f;--soft:#1d3429;--warn:#f0b070;--wsoft:#38291a}}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:960px;margin:0 auto;padding:22px 16px 60px}header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
+h1{font-size:22px;margin:0}.row{display:flex;gap:8px;flex-wrap:wrap}button,select,input,textarea{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 14px;min-height:44px}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:wait}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.main{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}.on{background:var(--soft);border-color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:14px}.meta{color:var(--mut);font-size:14px}
+#task{font-size:20px;white-space:pre-wrap;margin:6px 0 16px;overflow-wrap:anywhere}form{display:flex;gap:8px;flex-wrap:wrap}form input{flex:1;min-width:180px}
+.fb{border-left:5px solid var(--warn);background:var(--wsoft)}.fb.right{border-color:var(--acc);background:var(--soft)}ol{padding-left:22px;margin:10px 0}li{margin:6px 0}
+.q{border-top:1px dashed var(--line);margin-top:12px;padding-top:12px}.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.p{display:grid;grid-template-columns:1fr 120px;gap:12px;align-items:center;font-size:15px;margin:8px 0}details textarea{width:100%;min-height:80px;margin:8px 0}
+</style></head><body><main>
+<header><h1 id="h"></h1><div class="row"><select id="subj" aria-label="Предмет / Пән"></select><button id="ru">Русский</button><button id="kk">Қазақша</button></div></header>
+<section class="card"><div class="meta" id="meta"></div><div id="task"></div>
+<form id="f"><input id="a" autocomplete="off"><button class="main" id="send"></button><button type="button" id="hint"></button><button type="button" id="next"></button></form></section>
+<section id="fb" class="card fb" aria-live="polite" hidden></section>
+<section class="card" id="prog" hidden></section>
+<details class="card"><summary id="cs"></summary><textarea id="ct"></textarea><div class="row"><input id="cc"><button id="cb"></button></div></details>
+</main><script>
+const L={ru:{h:"Репетитор без готовых ответов",send:"Проверить",hint:"Подсказка",next:"Другая задача",a:"Твой ответ",w:"Разбираю ответ…",right:"Верно",wrong:"Пока не сходится",none:"Начнём вместе",q:"Проверь себя",p:"Твои темы",cs:"Своя задача (для учителя)",ct:"Условие задачи",cc:"Верный ответ, ученик его не увидит",cb:"Дать ученику",err:"Не получилось связаться с репетитором. Попробуй ещё раз.",
+s:{"":"Все предметы",math:"Математика",physics:"Физика",chemistry:"Химия",informatics:"Информатика"}},
+kk:{h:"Дайын жауап айтпайтын репетитор",send:"Тексеру",hint:"Көмек",next:"Басқа есеп",a:"Сенің жауабың",w:"Жауапты талдап жатырмын…",right:"Дұрыс",wrong:"Әзірге сәйкес емес",none:"Бірге бастайық",q:"Өзіңді тексер",p:"Сенің тақырыптарың",cs:"Өз есебің (мұғалімге)",ct:"Есептің шарты",cc:"Дұрыс жауап, оқушы оны көрмейді",cb:"Оқушыға беру",err:"Репетиторға қосылу мүмкін болмады. Қайталап көр.",
+s:{"":"Барлық пәндер",math:"Математика",physics:"Физика",chemistry:"Химия",informatics:"Информатика"}}};
+const $=i=>document.getElementById(i);let lang="ru",sid=null,last={};
+const el=(t,x,c)=>{const e=document.createElement(t);if(x)e.textContent=x;if(c)e.className=c;return e};
+async function post(u,b){const r=await fetch("/trainer/"+u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});if(!r.ok)throw r.status;return r.json()}
+function ui(){const l=L[lang],v=$("subj").value;document.documentElement.lang=lang;$("h").textContent=document.title=l.h;for(const k of["send","hint","next"])$(k).textContent=l[k];$("a").placeholder=l.a;$("a").setAttribute("aria-label",l.a);$("cs").textContent=l.cs;$("ct").placeholder=l.ct;$("cc").placeholder=l.cc;$("cb").textContent=l.cb;for(const k of["ru","kk"])$(k).className=lang==k?"on":"";
+$("subj").replaceChildren(...Object.entries(l.s).map(([k,t])=>{const o=el("option",t);o.value=k;return o}));$("subj").value=v}
+function show(d){sid=d.session_id;last={};$("meta").textContent=[L[lang].s[d.subject],lang=="ru"?d.topic:""].filter(Boolean).join(" · ");$("task").textContent=d.task;$("a").value="";$("fb").hidden=true}
+function feed(d){const l=L[lang],f=$("fb");f.hidden=false;f.className="card fb "+(d.verdict||"");f.replaceChildren();
+if(d.verdict)f.append(el("strong",l[d.verdict]));if(d.diagnosis)f.append(el("div",d.diagnosis));const o=el("ol");(d.hints||[]).forEach(h=>o.append(el("li",h)));if(o.children.length)f.append(o);
+if(d.check_question&&(d.verdict=="right"||!d.hints_left)){const q=el("div","","q");q.append(el("div",l.q,"meta"),el("div",d.check_question));f.append(q)}if(d.note)f.append(el("div",d.note,"meta"));
+if(d.progress&&d.progress.topics.length){const p=$("prog");p.hidden=false;p.replaceChildren(el("strong",l.p));d.progress.topics.forEach(t=>{const r=el("div","","p"),b=el("div","","bar"),i=el("i");i.style.width=t.mastery*100+"%";b.append(i);r.append(el("span",t.topic),b);p.append(r)})}}
+async function run(fn,wait){const bs=[...document.querySelectorAll("button")],f=$("fb");bs.forEach(b=>b.disabled=true);const say=x=>{f.hidden=false;f.className="card fb";f.textContent=x};if(wait)say(L[lang].w);try{await fn()}catch(e){say(L[lang].err)}bs.forEach(b=>b.disabled=false)}
+$("f").onsubmit=e=>{e.preventDefault();run(async()=>{last=await post("answer",{session_id:sid,student_answer:$("a").value});feed(last)},1)};
+$("hint").onclick=()=>run(async()=>{last={...last,...await post("hint",{session_id:sid})};feed(last)},1);
+$("subj").onchange=$("next").onclick=()=>run(async()=>show(await post("next",{session_id:sid,language:lang,subject:$("subj").value})));
+for(const k of["ru","kk"])$(k).onclick=()=>{lang=k;ui();$("next").onclick()};
+$("cb").onclick=()=>run(async()=>{show(await post("custom",{task:$("ct").value,correct_answer:$("cc").value,subject:$("subj").value||"math",language:lang}));$("cc").value=""});
+ui();run(async()=>show(await post("start",{language:lang})));
+</script></body></html>

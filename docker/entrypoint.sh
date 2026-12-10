@@ -6,6 +6,7 @@ if [ ! -f "${MODEL_PATH}" ]; then
   if [ -n "${BASE_MODEL_PATH:-}" ] && [ -f "${BASE_MODEL_PATH}" ]; then
     echo "Нет ${MODEL_PATH} — запускаю базовую модель без дообучения (${BASE_MODEL_PATH})" >&2
     MODEL_PATH="${BASE_MODEL_PATH}"
+    export GRAMMAR=always   # без дообучения формат держит только грамматика
   else
     echo "Нет модели ${MODEL_PATH}: положите GGUF-файл в models/model.gguf (см. README)" >&2
     exit 1
@@ -16,7 +17,7 @@ LLAMA_BIN="${LLAMA_BIN:-/app/llama-server}"
 command -v "${LLAMA_BIN}" >/dev/null 2>&1 || LLAMA_BIN="$(command -v llama-server)"
 
 "${LLAMA_BIN}" -m "${MODEL_PATH}" --host 127.0.0.1 --port 8081 \
-  -t "${LLAMA_THREADS}" -c 4096 --log-disable &
+  -t "${LLAMA_THREADS}" -c 4096 --parallel 1 --log-disable ${LLAMA_EXTRA:-} &
 
 # ждём, пока модель загрузится (лимит по ТЗ — 60 секунд)
 for _ in $(seq 1 60); do
