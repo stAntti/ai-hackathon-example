@@ -680,10 +680,11 @@ def special(base: list[dict], rng: random.Random, n: int) -> list[dict]:
     return out
 
 
-from scripts import synth_more as _more  # noqa: E402, F401 — вторая порция тем
+from app.tutor import TutorAnswer, problems, split_hints  # noqa: E402
+from scripts import synth_more as _more, synth_wide as _wide  # noqa: E402, F401 — остальные темы
 
 
-def build(per_topic: int = 26, n_special: int = 260, seed: int = 14) -> list[dict]:
+def build(per_topic: int = 18, n_special: int = 260, seed: int = 14) -> list[dict]:
     rng, rows = random.Random(seed), []
     for subject, name, level, gen in TOPICS:
         seen, tries = set(), 0
@@ -706,8 +707,8 @@ def build(per_topic: int = 26, n_special: int = 260, seed: int = 14) -> list[dic
                    "is_correct": str(right).lower(), "error_type": "" if right else "synth",
                    "ref_diagnosis": praise if right else diag,
                    "ref_hints": " | ".join(hints.split(" | ")[:2]) if right else hints, "ref_check": check}
-            if leaks_answer(" ".join([row["ref_diagnosis"], row["ref_hints"], check]), ok, task):
-                continue
+            if problems(TutorAnswer(row["ref_diagnosis"], split_hints(row["ref_hints"]), check), row):
+                continue                              # та же проверка, что и для ответов модели
             seen.add(key)
             rows.append(row)
     base = list(csv.DictReader((ROOT / "data/train.csv").open(encoding="utf-8-sig")))
