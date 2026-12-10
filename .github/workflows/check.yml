@@ -39,7 +39,10 @@ jobs:
             run -c "import requests; requests.get('http://tutor:8000/health', timeout=2)" 2>/dev/null && { echo "загрузка: попытка $i"; break; }
             sleep 1
           done
-          run -m bench.run_bench --url http://tutor:8000 --examples 8 --limit ${{ github.event_name == 'push' && 20 || 100 }}
+          # отчёт пишем с хоста: там есть git, и в отчёт попадает коммит
+          pip install -q -r requirements.txt
+          IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' tutor)
+          python3 -m bench.run_bench --url http://$IP:8000 --csv data/check.csv ${{ github.event_name == 'push' && '--limit 20' || '' }}
           run -c "import requests; print(requests.get('http://tutor:8000/health').json())"
           docker stats --no-stream tutor
       - if: always()
