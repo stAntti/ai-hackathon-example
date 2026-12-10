@@ -1,0 +1,46 @@
+name: Compare speed
+
+# Сравнение квантований и настроек llama.cpp на 4 CPU. Модели берутся из релиза.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: candidates
+      models:
+        default: q4km=dist/model-Q4_K_M.gguf,q40=dist/model-Q4_0.gguf,q8=dist/model-Q8_0.gguf
+      variants:
+        default: plain
+      limit:
+        default: "100"
+
+permissions:
+  contents: read
+
+jobs:
+  speed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements.txt tokenizers requests
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: mkdir -p dist models && gh release download "$TAG" --pattern "*.gguf" --dir dist && ls -lh dist
+      - run: docker build -q -t tutor . && lscpu | grep "Model name"
+      - env:
+          MODELS: ${{ inputs.models }}
+          VARIANTS: ${{ inputs.variants }}
+          LIMIT: ${{ inputs.limit }}
+        run: python -m bench.speed --models "$MODELS" --variants "$VARIANTS" --limit "$LIMIT" && cat SPEED.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speed
+          path: |
+            SPEED.md
+            speed.json
+          if-no-files-found: ignore
