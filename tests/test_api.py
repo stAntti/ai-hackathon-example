@@ -103,3 +103,14 @@ def test_report_is_anonymous(client):
 def test_pages(client):
     assert client.get("/").status_code == 200 and client.get("/health").json()["status"] == "ok"
     assert set(client.get("/trainer/topics?language=kk").json()) == {"math", "physics", "chemistry", "informatics"}
+
+
+def test_fallback_header(client, monkeypatch, tutor_with):
+    """Ответ страховки помечается X-Tutor-Fallback, ответ модели — нет."""
+    import app.server as server
+    good = {"diagnosis": "Ты забыл производную внутренней функции.",
+            "hint_steps": ["Найди внешнюю функцию", "Умножь на производную внутренней"],
+            "check_question": "Чему равна производная внутренней функции?"}
+    for replies, mark in [((RuntimeError("упала"),), "1"), ((good,), None)]:
+        monkeypatch.setattr(server, "tutor", tutor_with(*replies))
+        assert tutor(client).headers.get("X-Tutor-Fallback") == mark

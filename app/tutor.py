@@ -329,7 +329,9 @@ class Tutor:
                 self.stats["repaired"] += 1
                 return merged, raw
         self.stats["fallback"] += 1
-        return (spare if not leaks(spare.text(), row["correct_answer"], row["task"]) else self.last_resort(row)), raw
+        out = spare if not leaks(spare.text(), row["correct_answer"], row["task"]) else self.last_resort(row)
+        out.template = True  # сервис пометит ответ заголовком X-Tutor-Fallback
+        return out, raw
 
     @staticmethod
     def last_resort(row: dict) -> TutorAnswer:

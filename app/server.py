@@ -6,7 +6,7 @@ POST /tutor — контракт ТЗ. /trainer/* и страница / — тр
 
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict
 
@@ -40,5 +40,8 @@ def page():
 
 
 @app.post("/tutor")
-def answer(req: TutorRequest):
-    return tutor.answer(req.model_dump())[0].to_dict()
+def answer(req: TutorRequest, response: Response):
+    ans = tutor.answer(req.model_dump())[0]
+    if getattr(ans, "template", False):  # правило жюри: ответ не от модели не идёт в замер скорости
+        response.headers["X-Tutor-Fallback"] = "1"
+    return ans.to_dict()
