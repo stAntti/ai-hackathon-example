@@ -43,6 +43,8 @@ base = snapshot_download("Qwen/Qwen3.5-0.8B", local_dir=a.base)
 tok = AutoTokenizer.from_pretrained(base)
 model = AutoModelForImageTextToText.from_pretrained(base, dtype=torch.float32).cuda()
 model.config.use_cache = False
+# без этого обратный проход через линейное внимание не влезает в 15 ГБ T4
+model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
 
 rows = []
 for name in ("train.csv", "synth.csv"):
@@ -59,6 +61,9 @@ for x in rows:
     if len(p) + len(r) <= 640:
         data.append((p, r))
 print(f"примеров {len(data)}, отброшено {skipped}, средняя длина {sum(len(p) + len(r) for p, r in data) / len(data):.0f}", flush=True)
+
+if a.smoke:  # худший случай по памяти: самые длинные примеры
+    data = sorted(data, key=lambda d: -len(d[0]) - len(d[1]))[:a.batch * 2]
 
 leafs = {n.split(".")[-1] for n, m in model.named_modules()
          if isinstance(m, torch.nn.Linear) and "visual" not in n and "lm_head" not in n}
@@ -136,7 +141,7 @@ while step < steps:
         log.append(loss)
         if step % 20 == 0 or step <= 2:
             el = time.time() - t0
-            print(f"шаг {step}/{steps} loss {sum(log[-20:]) / len(log[-20:]):.4f} "
+            print(f"шаг {step}/{steps} память {torch.cuda.max_memory_allocated() / 2 ** 30:.1f} ГБ loss {sum(log[-20:]) / len(log[-20:]):.4f} "
                   f"прошло {el / 60:.1f} мин, осталось ~{el / step * (steps - step) / 60:.0f} мин", flush=True)
 if not math.isfinite(log[-1]):
     raise SystemExit("loss = nan, обучение не удалось")
