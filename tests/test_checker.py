@@ -40,3 +40,11 @@ def test_dataset_agreement(check_rows):
 def test_language():
     assert detect_language("Теңдеуді шешіңіз") == "kk"
     assert detect_language("Решите уравнение") == "ru"
+
+
+def test_unit_mismatch_is_not_right():
+    from app.checker import analyse
+    for ok, st in [("5 кДж", "5 Дж"), ("5 м/с", "5 кг"), ("8 бит", "8 байт")]:
+        assert analyse(ok, st) == "wrong"
+    for ok, st in [("40 г/моль", "40"), ("20 км/ч", "20 км/сағ"), ("300 К", "300 K"), ("x = 3", "3")]:
+        assert analyse(ok, st) == "right"

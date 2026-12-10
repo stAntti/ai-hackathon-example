@@ -43,11 +43,18 @@ def number(text) -> Fraction | None:
         return None
 
 
+def unit(text) -> str:
+    m = re.search(UNITS + r"$", clean(text))
+    return {"км/сағ": "км/ч", "к": "k", "теңге": "тенге", "°": "°c"}.get(m.group(), m.group()) if m else ""
+
+
 def same(a, b) -> bool:
     """Ответы совпадают по смыслу: 0,50 = 1/2 = .5; «4; 9» = «9; 4»; «x = 3» = «3»."""
     x, y = number(a), number(b)
     if x is not None and y is not None:
-        return x == y
+        # «5 кДж» и «5 Дж» — разные ответы; «40 г/моль» и «40» — один
+        ua, ub = unit(a), unit(b)
+        return x == y and (ua == ub or not ua or not ub)
     p, q = clean(a), clean(b)
     if p == q:
         return True
@@ -75,6 +82,8 @@ def analyse(correct, student) -> str:
         if NO_ANSWER.match(s):
             return "none"
     if c is None or v is None or c == 0 or v == 0:
+        return "wrong"
+    if v == c:                      # число то же, единица другая
         return "wrong"
     if v == -c:
         return "sign"
