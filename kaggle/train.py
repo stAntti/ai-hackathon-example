@@ -29,8 +29,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="/kaggle/working/merged")
 ap.add_argument("--base", default="/kaggle/tmp/base")
 ap.add_argument("--epochs", type=float, default=1.5)
-ap.add_argument("--lr", type=float, default=1.5e-4)
-ap.add_argument("--rank", type=int, default=16)
+ap.add_argument("--lr", type=float, default=2e-4)
+ap.add_argument("--rank", type=int, default=32)
 ap.add_argument("--batch", type=int, default=8)
 ap.add_argument("--micro", type=int, default=4, help="сколько примеров одновременно в памяти GPU")
 ap.add_argument("--hours", type=float, default=2.0, help="предел времени обучения")
@@ -46,9 +46,15 @@ model.config.use_cache = False
 # без этого обратный проход через линейное внимание не влезает в 15 ГБ T4
 model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
 
-rows = []
-for name in ("train.csv", "synth.csv", "synth_fable.csv"):
-    rows += list(csv.DictReader((ROOT / "data" / name).open(encoding="utf-8-sig")))
+def load(name):
+    return list(csv.DictReader((ROOT / "data" / name).open(encoding="utf-8-sig")))
+
+
+# 4 из 5 закрытых задач — на темы train.csv, поэтому эти записи модель видит чаще.
+# Из шаблонной синтетики берём часть: нестандартные ответы ученика целиком, остальное — выборкой.
+base, synth, fable = load("train.csv"), load("synth.csv"), load("synth_fable.csv")
+pick = random.Random(14)
+rows = base * 2 + synth[-260:] + pick.sample(synth[:-260], 540) + fable
 data, skipped = [], 0
 for x in rows:
     ref = TutorAnswer(x["ref_diagnosis"], split_hints(x["ref_hints"])[:4], x["ref_check"])
@@ -69,7 +75,7 @@ leafs = {n.split(".")[-1] for n, m in model.named_modules()
          if isinstance(m, torch.nn.Linear) and "visual" not in n and "lm_head" not in n}
 names = [n for n, m in model.named_modules() if isinstance(m, torch.nn.Linear) and "visual" not in n and "lm_head" not in n]
 print("слои LoRA:", sorted(leafs), len(names))
-model = get_peft_model(model, LoraConfig(r=a.rank, lora_alpha=a.rank * 2, lora_dropout=0.1, target_modules=names))
+model = get_peft_model(model, LoraConfig(r=a.rank, lora_alpha=a.rank * 2, lora_dropout=0.05, target_modules=names))
 model.print_trainable_parameters()
 params = [p for p in model.parameters() if p.requires_grad]
 opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=0.01)
