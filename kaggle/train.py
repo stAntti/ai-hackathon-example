@@ -28,7 +28,7 @@ from app.tutor import TutorAnswer, build_messages, problems, reference_json, spl
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="/kaggle/working/merged")
 ap.add_argument("--base", default="/kaggle/tmp/base")
-ap.add_argument("--epochs", type=float, default=3)
+ap.add_argument("--epochs", type=float, default=1.5)
 ap.add_argument("--lr", type=float, default=2e-4)
 ap.add_argument("--rank", type=int, default=32)
 ap.add_argument("--batch", type=int, default=8)
