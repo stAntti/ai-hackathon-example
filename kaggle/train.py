@@ -47,7 +47,7 @@ model.config.use_cache = False
 model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
 
 rows = []
-for name in ("train.csv", "synth.csv"):
+for name in ("train.csv", "synth.csv", "synth_fable.csv"):
     rows += list(csv.DictReader((ROOT / "data" / name).open(encoding="utf-8-sig")))
 data, skipped = [], 0
 for x in rows:
