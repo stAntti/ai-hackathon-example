@@ -2,7 +2,7 @@
 
 Офлайн-репетитор по математике, физике, химии и информатике на русском и казахском. Модель Qwen3.5-0.8B работает на 4 ядрах CPU без сети. Решение хакатона AI for Education, за основу взят [шаблон организаторов](https://github.com/Pavlentiyys/ai-hackathon-example).
 
-Kaggle-ноутбук: **ССЫЛКА** · Релиз с моделью: **ССЫЛКА**
+Kaggle-ноутбук: [обучение](https://www.kaggle.com/code/stantti/ai-tutor-qwen3-5-0-8b-lora) · Модель: [релиз v1.1](https://github.com/stAntti/ai-hackathon-example/releases/tag/v1.1) (`model.gguf`, SHA-256 `629232aef946ea291bbb8048d46430647ffb9594d1919fdd7216756a99e45e5f`)
 
 ## Запуск
 
