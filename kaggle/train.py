@@ -52,9 +52,9 @@ def load(name):
 
 # 4 из 5 закрытых задач — на темы train.csv, поэтому эти записи модель видит чаще.
 # Из шаблонной синтетики берём часть: нестандартные ответы ученика целиком, остальное — выборкой.
-base, synth, fable = load("train.csv"), load("synth.csv"), load("synth_fable.csv")
+train, synth, fable = load("train.csv"), load("synth.csv"), load("synth_fable.csv")
 pick = random.Random(14)
-rows = base * 2 + synth[-260:] + pick.sample(synth[:-260], 540) + fable
+rows = train * 2 + synth[-260:] + pick.sample(synth[:-260], 540) + fable
 data, skipped = [], 0
 for x in rows:
     ref = TutorAnswer(x["ref_diagnosis"], split_hints(x["ref_hints"])[:4], x["ref_check"])
