@@ -28,6 +28,7 @@ from app.tutor import TutorAnswer, build_messages, problems, reference_text, spl
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="/kaggle/working/merged")
 ap.add_argument("--base", default="/kaggle/tmp/base")
+ap.add_argument("--init", default="", help="доучивать уже обученную модель из этой папки")
 ap.add_argument("--epochs", type=float, default=1.5)
 ap.add_argument("--lr", type=float, default=2e-4)
 ap.add_argument("--rank", type=int, default=32)
@@ -39,7 +40,7 @@ a = ap.parse_args()
 
 random.seed(14)
 torch.manual_seed(14)
-base = snapshot_download("Qwen/Qwen3.5-0.8B", local_dir=a.base)
+base = a.init or snapshot_download("Qwen/Qwen3.5-0.8B", local_dir=a.base)
 tok = AutoTokenizer.from_pretrained(base)
 model = AutoModelForImageTextToText.from_pretrained(base, dtype=torch.float32).cuda()
 model.config.use_cache = False
@@ -55,6 +56,8 @@ def load(name):
 train, synth, fable = load("train.csv"), load("synth.csv"), load("synth_fable.csv")
 pick = random.Random(14)
 rows = train * 2 + synth[-260:] + pick.sample(synth[:-260], 540) + fable
+if a.init:  # доучивание: непривычные вопросы по темам хакатона, плюс старое, чтобы не забыть
+    rows = load("synth_hard.csv") * 2 + pick.sample(train, 500) + [x for x in fable if x["language"] == "kk"]
 data, skipped = [], 0
 for x in rows:
     ref = TutorAnswer(x["ref_diagnosis"], split_hints(x["ref_hints"])[:4], x["ref_check"])
