@@ -250,7 +250,7 @@ class LlamaCppBackend:
     def generate(self, row: dict, retry: bool = False, timeout: float = 20) -> str:
         body = {
             "messages": build_messages(row),
-            "temperature": 0.6 if retry else 0, "top_p": 0.9, "seed": 7,
+            "temperature": 0.3 if retry else 0, "top_p": 0.9, "seed": 7,
             "max_tokens": self.max_tokens,
             # Qwen3.5 по умолчанию «думает» перед ответом; репетитору это не нужно
             "chat_template_kwargs": {"enable_thinking": False},
