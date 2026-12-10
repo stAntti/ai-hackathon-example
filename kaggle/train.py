@@ -23,7 +23,7 @@ from peft import LoraConfig, get_peft_model  # noqa: E402
 from safetensors.torch import load_file, save_file  # noqa: E402
 from transformers import AutoModelForImageTextToText, AutoTokenizer  # noqa: E402
 
-from app.tutor import TutorAnswer, build_messages, problems, reference_json, split_hints  # noqa: E402
+from app.tutor import TutorAnswer, build_messages, problems, reference_text, split_hints  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="/kaggle/working/merged")
@@ -57,7 +57,7 @@ for x in rows:
         continue
     prompt = tok.apply_chat_template(build_messages(x), tokenize=False, add_generation_prompt=True, enable_thinking=False)
     p = tok(prompt, add_special_tokens=False)["input_ids"]
-    r = tok(reference_json(x) + "<|im_end|>", add_special_tokens=False)["input_ids"]
+    r = tok(reference_text(x) + "<|im_end|>", add_special_tokens=False)["input_ids"]
     if len(p) + len(r) <= 640:
         data.append((p, r))
 print(f"примеров {len(data)}, отброшено {skipped}, средняя длина {sum(len(p) + len(r) for p, r in data) / len(data):.0f}", flush=True)

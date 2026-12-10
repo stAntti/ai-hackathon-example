@@ -2,7 +2,7 @@
 import pytest
 
 from app.leak import leaks_answer
-from app.tutor import grammar, normalize_row, parse_answer, problems, reference_json, split_hints
+from app.tutor import grammar, normalize_row, parse_answer, problems, reference_json, reference_text, split_hints
 
 RU = {"subject": "math", "language": "ru", "task": "Найдите f′(2), если f(x) = (5x − 1)^2.",
       "correct_answer": "90", "student_answer": "18"}
@@ -105,3 +105,14 @@ def test_language_guess():
 
 def test_grammar_differs_by_language():
     assert "ә" in grammar("ru") and "ә" not in grammar("kk")
+
+
+def test_line_format_roundtrip(check_rows):
+    for x in check_rows:
+        a, b = parse_answer(reference_text(x)), parse_answer(reference_json(x))
+        assert len(a.hint_steps) == len(b.hint_steps) and a.check_question.split() == b.check_question.split()
+
+
+def test_line_format_keeps_braces_in_text():
+    a = parse_answer("Ошибка в множестве {1; 2}\nШаг первый\nШаг второй\nКакое множество получится?")
+    assert a.hint_steps == ["Шаг первый", "Шаг второй"]

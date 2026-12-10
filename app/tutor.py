@@ -68,13 +68,22 @@ def build_messages(row: dict) -> list[dict]:
     return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user_message(row)}]
 
 
+def reference_text(row: dict) -> str:
+    """Формат ответа модели: строка на поле. JSON из строк собирает код.
+
+    Кавычки, скобки и имена полей — это ~25 токенов на ответ; модель их не пишет,
+    поэтому отвечает быстрее и не может сломать JSON.
+    """
+    lines = [row["ref_diagnosis"], *split_hints(row["ref_hints"])[:4], row["ref_check"]]
+    return "\n".join(re.sub(r"\s+", " ", x).strip() for x in lines)
+
+
 def grammar(lang: str) -> str:
-    """GBNF для llama.cpp: модель физически не может сломать JSON или уйти в чужой алфавит."""
-    ban = r'"\\\x00-\x1F\u0600-\u06FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF'
+    """GBNF для llama.cpp: от 4 до 6 строк, без чужих алфавитов."""
+    ban = r'\x00-\x1F{}\u0600-\u06FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF'
     if lang == "ru":
         ban += "әғқңөұүһіӘҒҚҢӨҰҮҺІ"
-    return (r'root ::= "{\"diagnosis\": " s ", \"hint_steps\": [" s ", " s (", " s)? (", " s)? '
-            r'"], \"check_question\": " s "}"' "\n" r's ::= "\"" [^' + ban + r']+ "\""')
+    return r'root ::= s "\n" s "\n" s "\n" s ("\n" s)? ("\n" s)?' + "\n" + r's ::= [^' + ban + r']+'
 
 
 # ---------------------------------------------------------------- разбор ответа
@@ -82,6 +91,11 @@ def grammar(lang: str) -> str:
 def parse_answer(raw: str) -> TutorAnswer | None:
     raw = re.sub(r"<think>.*?</think>", "", raw, flags=re.S)
     start = raw.find("{")
+    if start < 0 or raw[:start].strip():
+        # обычный ответ нашей модели: диагноз, шаги, вопрос — по строке на каждое
+        lines = [x.strip() for x in raw.splitlines() if x.strip()]
+        if len(lines) >= 3:
+            return TutorAnswer(lines[0], lines[1:-1], lines[-1])
     if start < 0:
         return None
     body, data = raw[start:], None
